@@ -34,7 +34,7 @@ HazeShot is not signed, because signing certificates usually cost money. Windows
 
 ### Check your download
 
-Released files are built by [GitHub Actions](.github/workflows/build.yml) from the public code, not on a private computer. You can check this in two ways.
+Released files are built by [GitHub Actions](.github/workflows/build.yml) from the public code, not on a private computer. You can check this yourself.
 
 Compare the SHA-256 code with the one in the release notes:
 
@@ -47,6 +47,8 @@ With the [GitHub command line tool](https://cli.github.com) you can also confirm
 ```powershell
 gh attestation verify .\HazeShot.exe --repo vuxenn1/hazeshot
 ```
+
+Version 0.1.0 was also scanned by [VirusTotal](https://www.virustotal.com/gui/file/d8734d4aff5c01aa4600802e544cbe1613ff3765e2376dd68960aaff5e6eabd4). On 28 December 2026, 69 of 70 scanners found nothing and one (DeepInstinct) flagged the file. We believe this is a false alarm, which is common for new programs without a signature. The link shows the current result.
 
 ## Shortcuts
 
