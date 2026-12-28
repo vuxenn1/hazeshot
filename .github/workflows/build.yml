@@ -1,0 +1,75 @@
+# Tests every change. A version tag such as v0.1.0 also builds the exe and prepares a draft release.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: "1.94.1"
+
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to exact commits, so their code cannot change unnoticed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install $env:RUST_VERSION --profile minimal --component clippy --no-self-update
+      - name: Check the code
+        run: cargo +$env:RUST_VERSION clippy --all-targets --locked -- -D warnings
+      - name: Run the tests
+        run: cargo +$env:RUST_VERSION test --locked
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the draft release
+      id-token: write # sign the build record
+      attestations: write # store the build record
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the tag with the version in Cargo.toml
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag $env:GITHUB_REF_NAME does not match version $version" }
+      - name: Install Rust
+        run: rustup toolchain install $env:RUST_VERSION --profile minimal --no-self-update
+      - name: Build
+        run: cargo +$env:RUST_VERSION build --release --locked
+      - name: Write the checksum and the release notes
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item target/release/hazeshot.exe dist/HazeShot.exe
+          $hash = (Get-FileHash dist/HazeShot.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  HazeShot.exe" | Set-Content dist/HazeShot.exe.sha256
+          @(
+            'Download `HazeShot.exe`, open it and choose **Install**.'
+            ''
+            "SHA-256: ``$hash``"
+            ''
+            "Built by GitHub Actions from commit $env:GITHUB_SHA."
+          ) | Set-Content notes.md
+      - name: Record how the exe was built
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/HazeShot.exe
+      - name: Prepare a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create $env:GITHUB_REF_NAME dist/HazeShot.exe dist/HazeShot.exe.sha256
+          --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "HazeShot $env:GITHUB_REF_NAME" --notes-file notes.md
