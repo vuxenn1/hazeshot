@@ -9,7 +9,7 @@ A small screenshot tool for Windows. Press a key, drag over an area, draw on it 
 - **Fast selection.** The screen freezes while you choose. Move or resize the area afterwards, even across several monitors.
 - **Drawing tools.** Pen, line, arrow, rectangle, ellipse, marker and text, with undo and redo.
 - **Hiding tools.** A blur brush, a blur box and a solid box.
-- **Quick output.** Copy to the clipboard or save as PNG, JPG or BMP. Files are numbered for you.
+- **Quick output.** Copy to the clipboard or save as PNG or JPG. Files are numbered for you.
 - **Full screen in one key.** An optional hotkey saves every monitor at once.
 - **Light.** One file of about 550 KB. It used under 5 MB of memory while waiting in our tests.
 - **English and Turkish.** The settings window has a light and a dark theme.
@@ -22,7 +22,7 @@ A small screenshot tool for Windows. Press a key, drag over an area, draw on it 
 
 You can delete the downloaded file afterwards. HazeShot starts with Windows, which you can turn off in its settings.
 
-- **To update,** open the newer `HazeShot.exe`. Your settings stay.
+- **To update,** choose **Check for updates** in the settings, download the newer `HazeShot.exe` and open it. Your settings stay.
 - **To remove it,** use the list of installed apps in Windows. Your screenshots stay.
 - **To try it first,** choose **Run without installing**.
 
@@ -75,7 +75,7 @@ Right-click the tray icon and choose **Settings**.
 
 ## Privacy and security
 
-HazeShot contains no network code. There are no accounts, ads, statistics or automatic updates. It never asks for administrator rights.
+HazeShot contains no network code. There are no accounts, ads, statistics or automatic updates. It never asks for administrator rights. **Check for updates** only opens the releases page in your browser.
 
 This is everything it stores:
 

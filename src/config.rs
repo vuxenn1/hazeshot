@@ -234,6 +234,8 @@ mod tests {
         let want = Config { blur: MAX_BLUR, ..Config::new(Language::English) };
         assert_eq!(Config::parse(text, Language::English), want);
         assert_eq!(Config::parse("", Language::Turkish), Config::new(Language::Turkish));
+        // Version 0.1.0 could also save BMP.
+        assert_eq!(Config::parse("format=bmp", Language::English).format, Format::Png);
         let letter = Config::parse("capture_hotkey=0,65\ninstant_hotkey=4,66", Language::English);
         assert_eq!(letter, Config::new(Language::English), "a plain letter would make typing impossible");
     }

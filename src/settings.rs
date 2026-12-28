@@ -21,6 +21,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 const CLASS: &str = "HazeShotSettings";
 const MSG_FOLDER: u32 = WM_APP + 1;
+const MSG_RELEASES: u32 = WM_APP + 2;
+/// Opened in the user's browser. HazeShot itself never connects to it.
+const RELEASES: &str = "https://github.com/vuxenn1/hazeshot/releases/latest";
 const STYLE: WINDOW_STYLE = WS_CAPTION | WS_SYSMENU;
 
 // Sizes in 96-DPI pixels.
@@ -35,6 +38,9 @@ const VALUE: f32 = 78.0;
 const KNOB: f32 = 8.0;
 const SAMPLE: f32 = 62.0;
 const FOOT: f32 = 38.0;
+/// The writing in the blur preview, the same in every language.
+const SAMPLE_TEXT: &str =
+    "Lorem ipsum dolor sit amet, consectetur adipiscing\nelit. Sed do eiusmod tempor incididunt ut labore et\ndolore magna aliqua. Ut enim ad minim veniam.";
 const QUALITY: (u32, u32) = (10, 100);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,6 +49,7 @@ enum Control {
     Theme,
     Startup,
     Notifications,
+    Version,
     Folder,
     Format,
     Quality,
@@ -60,7 +67,7 @@ enum Kind {
 
 const LANGUAGES: [Language; 2] = [Language::Turkish, Language::English];
 const THEMES: [Theme; 3] = [Theme::Light, Theme::Dark, Theme::System];
-const FORMATS: [Format; 3] = [Format::Png, Format::Jpeg, Format::Bmp];
+const FORMATS: [Format; 2] = [Format::Png, Format::Jpeg];
 
 struct State {
     config: Config,
@@ -93,7 +100,7 @@ impl State {
             saving.push(Quality);
         }
         vec![
-            (w.general, vec![Language, Theme, Startup, Notifications]),
+            (w.general, vec![Language, Theme, Startup, Notifications, Version]),
             (w.saving, saving),
             (w.capturing, vec![CaptureKey, InstantKey, Blur]),
         ]
@@ -106,6 +113,7 @@ impl State {
             Control::Theme => w.theme,
             Control::Startup => w.startup,
             Control::Notifications => w.notifications,
+            Control::Version => w.version,
             Control::Folder => w.folder,
             Control::Format => w.format,
             Control::Quality => w.quality,
@@ -119,6 +127,7 @@ impl State {
     fn detail(&self, control: Control) -> Option<String> {
         match control {
             Control::Notifications => Some(text::get().notifications_hint.into()),
+            Control::Version => Some(text::get().version_hint.into()),
             Control::Folder => Some(self.config.save_folder().display().to_string()),
             _ => None,
         }
@@ -138,9 +147,10 @@ impl State {
                 Kind::Choice { labels: vec!["T\u{00fc}rk\u{00e7}e", "English"], chosen: position(&LANGUAGES, &c.language) }
             }
             Control::Theme => Kind::Choice { labels: w.themes.to_vec(), chosen: position(&THEMES, &c.theme) },
-            Control::Format => Kind::Choice { labels: vec!["PNG", "JPG", "BMP"], chosen: position(&FORMATS, &c.format) },
+            Control::Format => Kind::Choice { labels: vec!["PNG", "JPG"], chosen: position(&FORMATS, &c.format) },
             Control::Startup => Kind::Switch(self.startup),
             Control::Notifications => Kind::Switch(c.notifications),
+            Control::Version => Kind::Button(w.check_version.into()),
             Control::Folder => Kind::Button(w.change.into()),
             Control::CaptureKey => key(Some(c.capture)),
             Control::InstantKey => key(c.instant),
@@ -406,7 +416,7 @@ fn draw_sample(c: &Canvas, out: &Surface, page: &Page, fonts: &Fonts, blur: u32,
     };
     if let Some(inner) = Canvas::on_dc(sharp.dc) {
         inner.round_rect(-1.0, -1.0, sharp.width as f32 + 2.0, sharp.height as f32 + 2.0, 0.0, theme::SAMPLE);
-        for (i, line) in text::get().sample.split('\n').enumerate() {
+        for (i, line) in SAMPLE_TEXT.split('\n').enumerate() {
             inner.text(line, &fonts.small, 12.0 * s, (6.0 + 17.0 * i as f32) * s, theme::SAMPLE_INK);
         }
     }
@@ -464,7 +474,7 @@ pub fn register_class() {
 /// The scale to draw at: smaller than the monitor's when the window would not fit.
 fn fitting_scale(scale: f32, work: &Rect) -> f32 {
     // The tallest page, with the JPG quality row, plus the title bar.
-    const TALLEST: f32 = 700.0;
+    const TALLEST: f32 = 740.0;
     scale.min(work.height() as f32 / TALLEST)
 }
 
@@ -694,6 +704,10 @@ impl Window {
                 // The dialog runs its own message loop, so it must open outside this borrow.
                 PostMessageW(self.hwnd, MSG_FOLDER, 0, 0);
             },
+            // Opening a program can also handle messages.
+            Control::Version => unsafe {
+                PostMessageW(self.hwnd, MSG_RELEASES, 0, 0);
+            },
             Control::CaptureKey | Control::InstantKey => {
                 // Otherwise pressing the current key would take a screenshot.
                 crate::pause_hotkeys();
@@ -820,6 +834,15 @@ fn choose_folder(hwnd: HWND) {
     }
 }
 
+fn open_releases() {
+    if !crate::open_page(RELEASES) {
+        with(|w| {
+            w.state.message = Some(text::get().browser_failed.into());
+            w.refresh();
+        });
+    }
+}
+
 fn point(l: LPARAM) -> Point {
     Point { x: (l & 0xFFFF) as i16 as i32, y: ((l >> 16) & 0xFFFF) as i16 as i32 }
 }
@@ -856,6 +879,10 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM
         WM_DPICHANGED => with(|o| o.change_scale(unsafe { &*(l as *const RECT) })).is_some(),
         MSG_FOLDER => {
             choose_folder(hwnd);
+            true
+        }
+        MSG_RELEASES => {
+            open_releases();
             true
         }
         WM_DESTROY => {
@@ -909,7 +936,7 @@ mod tests {
                     let (page, fonts) = measure(&state, s).unwrap();
                     let scratch = Surface::new(1, 1).unwrap();
                     let c = Canvas::on_dc(scratch.dc).unwrap();
-                    assert!(page.height as f32 <= 665.0 * s, "{} at {s}", page.height);
+                    assert!(page.height as f32 <= 705.0 * s, "{} at {s}", page.height);
                     for (control, _) in &page.rows {
                         let end = MARGIN * s + c.measure(state.label(*control), &fonts.normal).0;
                         assert!(end + 6.0 * s < page.area(*control).l as f32, "{control:?} in {language:?} at {s}");
@@ -922,8 +949,13 @@ mod tests {
                     for line in [
                         words.saved_at_once, words.capture_key_help, words.instant_key_help, words.key_same,
                         words.key_needs_modifier, words.startup_failed, words.settings_failed,
+                        words.browser_failed,
                     ] {
                         assert!(c.measure(line, &fonts.small).0 <= room, "{line}");
+                    }
+                    for (control, hint) in [(Control::Notifications, words.notifications_hint), (Control::Version, words.version_hint)] {
+                        let room = page.area(control).l as f32 - (MARGIN + 12.0) * s;
+                        assert!(c.measure(hint, &fonts.small).0 <= room, "{hint} at {s}");
                     }
                     for level in words.levels {
                         assert!(c.measure(level, &fonts.normal).0 <= (VALUE - 4.0) * s, "{level}");

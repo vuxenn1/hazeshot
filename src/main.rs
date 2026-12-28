@@ -26,6 +26,7 @@ use std::path::PathBuf;
 use std::ptr::null_mut;
 use win::wide;
 use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::SystemInformation::GetWindowsDirectoryW;
 use windows_sys::Win32::System::Threading::CreateMutexW;
@@ -210,6 +211,20 @@ fn show_last_saved() {
     let arguments = wide(&format!("/select,\"{}\"", path.display()));
     unsafe {
         ShellExecuteW(null_mut(), std::ptr::null(), explorer.as_ptr(), arguments.as_ptr(), std::ptr::null(), SW_SHOWNORMAL);
+    }
+}
+
+/// Opens a web page in the default browser. Pumps messages, so hold no borrows while calling it.
+pub fn open_page(address: &str) -> bool {
+    unsafe {
+        let com = CoInitializeEx(std::ptr::null(), (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32);
+        let (verb, address) = (wide("open"), wide(address));
+        let result =
+            ShellExecuteW(null_mut(), verb.as_ptr(), address.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL);
+        if com >= 0 {
+            CoUninitialize();
+        }
+        result as isize > 32 // Smaller values are error codes.
     }
 }
 

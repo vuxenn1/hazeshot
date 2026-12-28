@@ -772,20 +772,20 @@ mod tests {
             c.round_rect(60.0, 40.0, 1080.0, 620.0, 10.0, 0xFFFFFFFF);
             c.round_rect(60.0, 40.0, 1080.0, 40.0, 10.0, 0xFFE9EDF7);
             c.round_rect(60.0, 64.0, 1080.0, 16.0, 0.0, 0xFFE9EDF7);
-            c.text("Garden club: spring plan", &small, 84.0, 51.0, 0xFF5B6380);
-            c.text("Spring planting day", &title, 270.0, 150.0, 0xFF22263A);
+            c.text("Lorem ipsum", &small, 84.0, 51.0, 0xFF5B6380);
+            c.text("Lorem ipsum dolor sit amet", &title, 270.0, 150.0, 0xFF22263A);
             for (i, line) in [
-                "Meet at the main gate at 10:00 on Saturday.",
-                "Bring gloves, a small shovel and a bottle of water.",
-                "Contact: sample.person@example.com",
-                "Gate code: 0000-EXAMPLE",
+                "Consectetur adipiscing elit sed do eiusmod.",
+                "Tempor incididunt ut labore et dolore magna aliqua.",
+                "Veniam: quis nostrud exercitation",
+                "Ullamco: laboris nisi aliquip",
             ]
             .iter()
             .enumerate()
             {
                 c.text(line, &normal, 270.0, 205.0 + 34.0 * i as f32, 0xFF3B415A);
             }
-            for (i, (name, share)) in [("Tomatoes", 0.9), ("Herbs", 0.6), ("Flowers", 0.75)].iter().enumerate() {
+            for (i, (name, share)) in [("Lorem", 0.9), ("Ipsum", 0.6), ("Dolor", 0.75)].iter().enumerate() {
                 let y = 385.0 + 42.0 * i as f32;
                 c.text(name, &normal, 270.0, y, 0xFF3B415A);
                 c.round_rect(370.0, y + 2.0, 330.0, 20.0, 5.0, 0xFFE9EDF7);
@@ -810,13 +810,13 @@ mod tests {
             s
         };
         let mut note = TextEdit::new(p(775, 335));
-        "Most popular".encode_utf16().for_each(|u| {
+        "Dolor sit amet".encode_utf16().for_each(|u| {
             note.type_unit(u);
         });
         let shapes = [
             line(Tool::Marker, p(515, 217), p(610, 217), PALETTE[2], 24.0),
-            line(Tool::BlurBox, p(334, 270), p(565, 302), 0, 3.0),
-            line(Tool::Cover, p(352, 306), p(500, 332), PALETTE[7], 3.0),
+            line(Tool::BlurBox, p(334, 270), p(540, 302), 0, 3.0),
+            line(Tool::Cover, p(336, 306), p(484, 332), PALETTE[7], 3.0),
             line(Tool::Rectangle, p(260, 378), p(715, 418), PALETTE[0], 3.0),
             line(Tool::Arrow, p(790, 365), p(722, 395), PALETTE[0], 4.0),
             note.shape(PALETTE[0], 20.0),

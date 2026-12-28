@@ -32,7 +32,6 @@ use windows_sys::core::GUID;
 pub enum Format {
     Png,
     Jpeg,
-    Bmp,
 }
 
 impl Format {
@@ -44,7 +43,6 @@ impl Format {
         match extension.to_ascii_lowercase().as_str() {
             "png" => Some(Format::Png),
             "jpg" | "jpeg" => Some(Format::Jpeg),
-            "bmp" => Some(Format::Bmp),
             _ => None,
         }
     }
@@ -53,14 +51,12 @@ impl Format {
         match self {
             Format::Png => "png",
             Format::Jpeg => "jpg",
-            Format::Bmp => "bmp",
         }
     }
 
     /// Fixed ids of the encoders built into GDI+.
     fn encoder(self) -> GUID {
         let first = match self {
-            Format::Bmp => 0x557cf400,
             Format::Jpeg => 0x557cf401,
             Format::Png => 0x557cf406,
         };
@@ -253,7 +249,7 @@ pub fn next_path(folder: &Path, format: Format) -> PathBuf {
 }
 
 /// In the order of the Save dialog's type list.
-const FORMATS: [Format; 3] = [Format::Png, Format::Jpeg, Format::Bmp];
+const FORMATS: [Format; 2] = [Format::Png, Format::Jpeg];
 
 /// Shows the Save dialog. Runs a nested message loop, so hold no borrows while calling it.
 pub fn ask_path(owner: HWND, folder: &Path, preferred: Format) -> Option<(PathBuf, Format)> {
@@ -267,10 +263,7 @@ pub fn ask_path(owner: HWND, folder: &Path, preferred: Format) -> Option<(PathBu
 
 fn ask_path_inner(owner: HWND, folder: &Path, preferred: Format) -> Option<(PathBuf, Format)> {
     let words = text::get();
-    let filter = format!(
-        "{} (*.png)\0*.png\0{} (*.jpg)\0*.jpg;*.jpeg\0{} (*.bmp)\0*.bmp\0",
-        words.png_files, words.jpeg_files, words.bmp_files
-    );
+    let filter = format!("{} (*.png)\0*.png\0{} (*.jpg)\0*.jpg;*.jpeg\0", words.png_files, words.jpeg_files);
     let filter = wide(&filter);
     let (title, extension, start) = (wide(text::get().save_title), wide(preferred.extension()), wide(&folder.to_string_lossy()));
     let mut index = FORMATS.iter().position(|f| *f == preferred).unwrap_or(0) as u32 + 1;
@@ -301,7 +294,7 @@ fn ask_path_inner(owner: HWND, folder: &Path, preferred: Format) -> Option<(Path
             return Some((path, format));
         }
         // Unknown extension: add the chosen one and ask again only if that would overwrite a file.
-        let format = FORMATS[(index.clamp(1, 3) - 1) as usize];
+        let format = FORMATS[(index.clamp(1, FORMATS.len() as u32) - 1) as usize];
         let fixed = PathBuf::from(format!("{}.{}", path.display(), format.extension()));
         if !fixed.exists() {
             return Some((fixed, format));
@@ -385,6 +378,7 @@ mod tests {
         assert_eq!(Format::from_path(Path::new("a.PNG")), Some(Format::Png));
         assert_eq!(Format::from_path(Path::new("a.jpeg")), Some(Format::Jpeg));
         assert_eq!(Format::from_path(Path::new("v1.2 notes")), None);
+        assert_eq!(Format::from_path(Path::new("a.bmp")), None);
     }
 
     #[test]
@@ -393,7 +387,7 @@ mod tests {
         let s = sample();
         let dir = std::env::temp_dir().join(format!("hazeshot-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        for (f, magic) in [(Format::Png, &b"\x89PNG"[..]), (Format::Jpeg, b"\xFF\xD8\xFF"), (Format::Bmp, b"BM")] {
+        for (f, magic) in [(Format::Png, &b"\x89PNG"[..]), (Format::Jpeg, b"\xFF\xD8\xFF")] {
             let path = dir.join(format!("\u{0131}\u{015f}\u{0131}k.{}", f.extension()));
             save_image(&crop(&s, &Rect::new(5, 6, 25, 16)).unwrap(), &path, f).unwrap();
             assert!(std::fs::read(&path).unwrap().starts_with(magic));
